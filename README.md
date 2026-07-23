@@ -5,8 +5,10 @@ A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1
 ## Capabilities
 
 - List and inspect datasets, including virtual dataset SQL, columns, and metrics
-- Create, update, and refresh datasets
+- Browse database connections, physical tables, and table metadata
+- Create physical or SQL-backed virtual datasets; update and refresh datasets
 - List and inspect charts
+- List dashboards and inspect all datasets and charts used by a dashboard
 - Decode chart `params` and `query_context` to expose chart/query logic
 - Create and update charts
 - Read the deployment's live OpenAPI schema
@@ -82,7 +84,11 @@ Certificate paths must be absolute. Never commit certificate files or passphrase
 
 ## Tools
 
-`superset_health`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `refresh_dataset`, `list_charts`, `get_chart`, `inspect_chart_logic`, `create_chart`, `update_chart`, and `get_openapi_schema`.
+Dashboard tools: `list_dashboards`, `get_dashboard`, `get_dashboard_datasets`, and `get_dashboard_charts`.
+
+Dataset discovery and management: `list_databases`, `list_database_tables`, `get_database_table_metadata`, `list_datasets`, `get_dataset`, `create_physical_dataset`, `create_virtual_dataset`, `create_dataset`, `update_dataset`, and `refresh_dataset`.
+
+Chart and system tools: `list_charts`, `get_chart`, `inspect_chart_logic`, `create_chart`, `update_chart`, `superset_health`, and `get_openapi_schema`.
 
 ## Development
 
