@@ -21,6 +21,7 @@ A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1
   - JWT access token
   - Browser session cookie (works with Google SSO, but expires)
   - Company-specific proxy headers
+- Optional mTLS client certificate in PKCS#12 (`.p12`/`.pfx`) or PEM format
 
 Superset 6.1 supports long-lived API keys when an administrator enables `FAB_API_KEY_ENABLED` and the matching feature flag. For production, ask your administrator for a least-privilege service account and API key.
 
@@ -54,6 +55,23 @@ The MCP host must pass secrets as environment variables. Do not commit `.env`.
 ### Google SSO fallback
 
 If your administrator cannot issue an API key, sign in to Superset in your browser, copy the `Cookie` request header from a successful Superset API request in DevTools, and set it as `SUPERSET_COOKIE`. The server automatically requests a CSRF token for writes. Cookies expire and should only be stored in the MCP host's secret/environment configuration.
+
+If the company proxy requires a client certificate, configure either a PKCS#12 file:
+
+```bash
+SUPERSET_CLIENT_PFX_PATH=/absolute/path/to/company-certificate.p12
+SUPERSET_CLIENT_PFX_PASSPHRASE=your-passphrase
+```
+
+or PEM files:
+
+```bash
+SUPERSET_CLIENT_CERT_PATH=/absolute/path/to/client.crt
+SUPERSET_CLIENT_KEY_PATH=/absolute/path/to/client.key
+SUPERSET_CLIENT_KEY_PASSPHRASE=your-passphrase
+```
+
+Certificate paths must be absolute. Never commit certificate files or passphrases.
 
 ## Safe write workflow
 

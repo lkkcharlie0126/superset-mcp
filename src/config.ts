@@ -13,12 +13,24 @@ const schema = z
     SUPERSET_API_KEY: z.string().optional(),
     SUPERSET_COOKIE: z.string().optional(),
     SUPERSET_HEADERS_JSON: z.string().optional(),
+    SUPERSET_CLIENT_CERT_PATH: z.string().optional(),
+    SUPERSET_CLIENT_KEY_PATH: z.string().optional(),
+    SUPERSET_CLIENT_KEY_PASSPHRASE: z.string().optional(),
+    SUPERSET_CLIENT_PFX_PATH: z.string().optional(),
+    SUPERSET_CLIENT_PFX_PASSPHRASE: z.string().optional(),
+    SUPERSET_CA_PATH: z.string().optional(),
     SUPERSET_ENABLE_WRITES: bool(false),
     SUPERSET_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })
   .superRefine((value, ctx) => {
     if (!value.SUPERSET_ACCESS_TOKEN && !value.SUPERSET_API_KEY && !value.SUPERSET_COOKIE && !value.SUPERSET_HEADERS_JSON) {
       ctx.addIssue({ code: "custom", message: "Set at least one Superset authentication method" });
+    }
+    if ((value.SUPERSET_CLIENT_CERT_PATH && !value.SUPERSET_CLIENT_KEY_PATH) || (!value.SUPERSET_CLIENT_CERT_PATH && value.SUPERSET_CLIENT_KEY_PATH)) {
+      ctx.addIssue({ code: "custom", message: "SUPERSET_CLIENT_CERT_PATH and SUPERSET_CLIENT_KEY_PATH must be set together" });
+    }
+    if (value.SUPERSET_CLIENT_PFX_PATH && value.SUPERSET_CLIENT_CERT_PATH) {
+      ctx.addIssue({ code: "custom", message: "Choose either PFX or PEM client certificate configuration, not both" });
     }
   });
 
@@ -28,6 +40,12 @@ export type Config = {
   apiKey?: string;
   cookie?: string;
   extraHeaders: Record<string, string>;
+  clientCertPath?: string;
+  clientKeyPath?: string;
+  clientKeyPassphrase?: string;
+  clientPfxPath?: string;
+  clientPfxPassphrase?: string;
+  caPath?: string;
   enableWrites: boolean;
   timeoutMs: number;
 };
@@ -45,6 +63,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiKey: parsed.SUPERSET_API_KEY,
     cookie: parsed.SUPERSET_COOKIE,
     extraHeaders,
+    clientCertPath: parsed.SUPERSET_CLIENT_CERT_PATH,
+    clientKeyPath: parsed.SUPERSET_CLIENT_KEY_PATH,
+    clientKeyPassphrase: parsed.SUPERSET_CLIENT_KEY_PASSPHRASE,
+    clientPfxPath: parsed.SUPERSET_CLIENT_PFX_PATH,
+    clientPfxPassphrase: parsed.SUPERSET_CLIENT_PFX_PASSPHRASE,
+    caPath: parsed.SUPERSET_CA_PATH,
     enableWrites: parsed.SUPERSET_ENABLE_WRITES,
     timeoutMs: parsed.SUPERSET_TIMEOUT_MS,
   };

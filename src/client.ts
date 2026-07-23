@@ -1,4 +1,6 @@
 import type { Config } from "./config.js";
+import { readFileSync } from "node:fs";
+import { Agent, fetch } from "undici";
 
 export class SupersetApiError extends Error {
   constructor(
@@ -12,8 +14,26 @@ export class SupersetApiError extends Error {
 
 export class SupersetClient {
   private csrfToken?: string;
+  private readonly dispatcher?: Agent;
 
-  constructor(private readonly config: Config) {}
+  constructor(private readonly config: Config) {
+    if (config.clientPfxPath || config.clientCertPath || config.caPath) {
+      this.dispatcher = new Agent({
+        connect: {
+          ...(config.clientPfxPath
+            ? { pfx: readFileSync(config.clientPfxPath), passphrase: config.clientPfxPassphrase }
+            : config.clientCertPath && config.clientKeyPath
+              ? {
+                  cert: readFileSync(config.clientCertPath),
+                  key: readFileSync(config.clientKeyPath),
+                  passphrase: config.clientKeyPassphrase,
+                }
+              : {}),
+          ...(config.caPath ? { ca: readFileSync(config.caPath) } : {}),
+        },
+      });
+    }
+  }
 
   private headers(): Record<string, string> {
     const headers: Record<string, string> = {
@@ -52,12 +72,15 @@ export class SupersetClient {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs);
     try {
-      const response = await fetch(url, {
+      const request = {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
-      });
+      };
+      const response = this.dispatcher
+        ? await fetch(url, { ...request, dispatcher: this.dispatcher })
+        : await globalThis.fetch(url, request);
       const text = await response.text();
       let data: unknown = undefined;
       if (text) {
