@@ -13,6 +13,7 @@ A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1
 - Create and update charts
 - Read the deployment's live OpenAPI schema
 - Read-only by default; writes require an explicit environment flag
+- MCP read/write annotations let compatible hosts prompt before write operations
 
 ## Requirements
 

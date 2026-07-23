@@ -21,6 +21,9 @@ const listInput = {
   page_size: z.number().int().min(1).max(100).default(25),
   search: z.string().optional(),
 };
+const readOnlyAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+const createAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+const updateAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
 
 function result(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
@@ -52,27 +55,27 @@ async function call<T>(fn: () => Promise<T>) {
   }
 }
 
-server.registerTool("superset_health", { description: "Verify authentication and Superset API access" }, () =>
+server.registerTool("superset_health", { description: "Verify authentication and Superset API access", annotations: readOnlyAnnotations }, () =>
   call(() => client.request("GET", "/api/v1/me/")),
 );
 
-server.registerTool("list_dashboards", { description: "List or search dashboards by title", inputSchema: listInput }, ({ page, page_size, search }) =>
+server.registerTool("list_dashboards", { description: "List or search dashboards by title", inputSchema: listInput, annotations: readOnlyAnnotations }, ({ page, page_size, search }) =>
   call(() => client.request("GET", "/api/v1/dashboard/", undefined, { q: listQuery(page, page_size, search, "dashboard_title") })),
 );
 
-server.registerTool("get_dashboard", { description: "Get dashboard metadata, layout, filters, ownership, and configuration", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) } }, ({ id_or_slug }) =>
+server.registerTool("get_dashboard", { description: "Get dashboard metadata, layout, filters, ownership, and configuration", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id_or_slug }) =>
   call(() => client.request("GET", `/api/v1/dashboard/${encodeURIComponent(String(id_or_slug))}`)),
 );
 
-server.registerTool("get_dashboard_datasets", { description: "Get every dataset/table used by a dashboard, including columns and metrics", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) } }, ({ id_or_slug }) =>
+server.registerTool("get_dashboard_datasets", { description: "Get every dataset/table used by a dashboard, including columns and metrics", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id_or_slug }) =>
   call(() => client.request("GET", `/api/v1/dashboard/${encodeURIComponent(String(id_or_slug))}/datasets`)),
 );
 
-server.registerTool("get_dashboard_charts", { description: "Get every chart in a dashboard, including decoded form_data query and visualization logic", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) } }, ({ id_or_slug }) =>
+server.registerTool("get_dashboard_charts", { description: "Get every chart in a dashboard, including decoded form_data query and visualization logic", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id_or_slug }) =>
   call(() => client.request("GET", `/api/v1/dashboard/${encodeURIComponent(String(id_or_slug))}/charts`)),
 );
 
-server.registerTool("list_databases", { description: "List or search Superset database connections before browsing or creating datasets", inputSchema: listInput }, ({ page, page_size, search }) =>
+server.registerTool("list_databases", { description: "List or search Superset database connections before browsing or creating datasets", inputSchema: listInput, annotations: readOnlyAnnotations }, ({ page, page_size, search }) =>
   call(() => client.request("GET", "/api/v1/database/", undefined, { q: listQuery(page, page_size, search, "database_name") })),
 );
 
@@ -80,6 +83,7 @@ server.registerTool(
   "list_database_tables",
   {
     description: "List physical tables and views in a database and schema",
+    annotations: readOnlyAnnotations,
     inputSchema: {
       database_id: z.number().int(),
       schema: z.string(),
@@ -100,6 +104,7 @@ server.registerTool(
   "get_database_table_metadata",
   {
     description: "Inspect a physical table's columns, keys, indexes, and generated SELECT query before creating a dataset",
+    annotations: readOnlyAnnotations,
     inputSchema: {
       database_id: z.number().int(),
       table_name: z.string().min(1),
@@ -118,18 +123,18 @@ server.registerTool(
     ),
 );
 
-server.registerTool("list_datasets", { description: "List/search datasets (physical or virtual tables)", inputSchema: listInput }, ({ page, page_size, search }) =>
+server.registerTool("list_datasets", { description: "List/search datasets (physical or virtual tables)", inputSchema: listInput, annotations: readOnlyAnnotations }, ({ page, page_size, search }) =>
   call(() => {
     const filters = search ? [{ col: "table_name", opr: "ct", value: search }] : [];
     return client.request("GET", "/api/v1/dataset/", undefined, { q: JSON.stringify({ page, page_size, filters }) });
   }),
 );
 
-server.registerTool("get_dataset", { description: "Get dataset details including columns, metrics, and virtual dataset SQL", inputSchema: { id: z.union([z.number().int(), z.string()]) } }, ({ id }) =>
+server.registerTool("get_dataset", { description: "Get dataset details including columns, metrics, and virtual dataset SQL", inputSchema: { id: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id }) =>
   call(() => client.request("GET", `/api/v1/dataset/${encodeURIComponent(String(id))}`)),
 );
 
-server.registerTool("create_dataset", { description: "Create a dataset. For a virtual dataset include database, table_name, schema, and sql as required by your Superset API schema.", inputSchema: { payload: jsonObject } }, ({ payload }) =>
+server.registerTool("create_dataset", { description: "Create a dataset. For a virtual dataset include database, table_name, schema, and sql as required by your Superset API schema.", inputSchema: { payload: jsonObject }, annotations: createAnnotations }, ({ payload }) =>
   call(() => client.request("POST", "/api/v1/dataset/", payload)),
 );
 
@@ -137,6 +142,7 @@ server.registerTool(
   "create_physical_dataset",
   {
     description: "Register an existing physical database table or view as a Superset dataset",
+    annotations: createAnnotations,
     inputSchema: {
       database_id: z.number().int(),
       table_name: z.string().min(1),
@@ -161,6 +167,7 @@ server.registerTool(
   "create_virtual_dataset",
   {
     description: "Create a virtual Superset dataset backed by SQL. Inspect a similar dataset and validate SQL before calling.",
+    annotations: createAnnotations,
     inputSchema: {
       database_id: z.number().int(),
       dataset_name: z.string().min(1),
@@ -185,23 +192,23 @@ server.registerTool(
     ),
 );
 
-server.registerTool("update_dataset", { description: "Update a dataset's SQL, columns, metrics, metadata, or ownership", inputSchema: { id: z.number().int(), payload: jsonObject } }, ({ id, payload }) =>
+server.registerTool("update_dataset", { description: "Update a dataset's SQL, columns, metrics, metadata, or ownership", inputSchema: { id: z.number().int(), payload: jsonObject }, annotations: updateAnnotations }, ({ id, payload }) =>
   call(() => client.request("PUT", `/api/v1/dataset/${id}`, payload)),
 );
 
-server.registerTool("refresh_dataset", { description: "Refresh a dataset's physical columns from its database", inputSchema: { id: z.number().int() } }, ({ id }) =>
+server.registerTool("refresh_dataset", { description: "Refresh a dataset's physical columns from its database", inputSchema: { id: z.number().int() }, annotations: updateAnnotations }, ({ id }) =>
   call(() => client.request("PUT", `/api/v1/dataset/${id}/refresh`)),
 );
 
-server.registerTool("list_charts", { description: "List/search charts", inputSchema: listInput }, ({ page, page_size, search }) =>
+server.registerTool("list_charts", { description: "List/search charts", inputSchema: listInput, annotations: readOnlyAnnotations }, ({ page, page_size, search }) =>
   call(() => client.request("GET", "/api/v1/chart/", undefined, { q: apiQuery(page, page_size, search) })),
 );
 
-server.registerTool("get_chart", { description: "Get chart details including datasource, params, and query_context", inputSchema: { id: z.union([z.number().int(), z.string()]) } }, ({ id }) =>
+server.registerTool("get_chart", { description: "Get chart details including datasource, params, and query_context", inputSchema: { id: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id }) =>
   call(() => client.request("GET", `/api/v1/chart/${encodeURIComponent(String(id))}`)),
 );
 
-server.registerTool("inspect_chart_logic", { description: "Get a chart and decode its JSON-encoded params and query_context so an AI can inspect its query and visualization logic", inputSchema: { id: z.union([z.number().int(), z.string()]) } }, ({ id }) =>
+server.registerTool("inspect_chart_logic", { description: "Get a chart and decode its JSON-encoded params and query_context so an AI can inspect its query and visualization logic", inputSchema: { id: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id }) =>
   call(async () => {
     const raw = await client.request<{ result?: Record<string, unknown> }>("GET", `/api/v1/chart/${encodeURIComponent(String(id))}`);
     const chart: Record<string, unknown> = raw.result ?? (raw as Record<string, unknown>);
@@ -213,15 +220,15 @@ server.registerTool("inspect_chart_logic", { description: "Get a chart and decod
   }),
 );
 
-server.registerTool("create_chart", { description: "Create a chart using a Superset 6.1 chart payload", inputSchema: { payload: jsonObject } }, ({ payload }) =>
+server.registerTool("create_chart", { description: "Create a chart using a Superset 6.1 chart payload", inputSchema: { payload: jsonObject }, annotations: createAnnotations }, ({ payload }) =>
   call(() => client.request("POST", "/api/v1/chart/", payload)),
 );
 
-server.registerTool("update_chart", { description: "Update chart configuration such as params, query_context, datasource, title, or description", inputSchema: { id: z.number().int(), payload: jsonObject } }, ({ id, payload }) =>
+server.registerTool("update_chart", { description: "Update chart configuration such as params, query_context, datasource, title, or description", inputSchema: { id: z.number().int(), payload: jsonObject }, annotations: updateAnnotations }, ({ id, payload }) =>
   call(() => client.request("PUT", `/api/v1/chart/${id}`, payload)),
 );
 
-server.registerTool("get_openapi_schema", { description: "Read this company's live Superset OpenAPI schema to discover exact payload fields supported by its deployment" }, () =>
+server.registerTool("get_openapi_schema", { description: "Read this company's live Superset OpenAPI schema to discover exact payload fields supported by its deployment", annotations: readOnlyAnnotations }, () =>
   call(() => client.request("GET", "/api/v1/_openapi")),
 );
 
