@@ -1,0 +1,78 @@
+# Superset MCP
+
+A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1 datasets and charts through Superset's REST API.
+
+## Capabilities
+
+- List and inspect datasets, including virtual dataset SQL, columns, and metrics
+- Create, update, and refresh datasets
+- List and inspect charts
+- Decode chart `params` and `query_context` to expose chart/query logic
+- Create and update charts
+- Read the deployment's live OpenAPI schema
+- Read-only by default; writes require an explicit environment flag
+
+## Requirements
+
+- Node.js 20+
+- A Superset account with API permissions for the desired datasets/charts
+- One authentication method:
+  - Superset 6.1 API key (recommended for a dedicated service account)
+  - JWT access token
+  - Browser session cookie (works with Google SSO, but expires)
+  - Company-specific proxy headers
+
+Superset 6.1 supports long-lived API keys when an administrator enables `FAB_API_KEY_ENABLED` and the matching feature flag. For production, ask your administrator for a least-privilege service account and API key.
+
+## Install
+
+```bash
+npm install
+npm run build
+```
+
+## Configure an MCP host
+
+The MCP host must pass secrets as environment variables. Do not commit `.env`.
+
+```json
+{
+  "mcpServers": {
+    "superset": {
+      "command": "node",
+      "args": ["/absolute/path/to/superset-mcp/dist/index.js"],
+      "env": {
+        "SUPERSET_URL": "https://superset.example.com",
+        "SUPERSET_API_KEY": "your-api-key",
+        "SUPERSET_ENABLE_WRITES": "false"
+      }
+    }
+  }
+}
+```
+
+### Google SSO fallback
+
+If your administrator cannot issue an API key, sign in to Superset in your browser, copy the `Cookie` request header from a successful Superset API request in DevTools, and set it as `SUPERSET_COOKIE`. The server automatically requests a CSRF token for writes. Cookies expire and should only be stored in the MCP host's secret/environment configuration.
+
+## Safe write workflow
+
+1. Start with `SUPERSET_ENABLE_WRITES=false`.
+2. Ask the AI to inspect the target dataset/chart and the live OpenAPI schema.
+3. Enable writes only after reviewing the planned payload.
+4. Prefer creating a new chart before changing a shared production chart.
+
+## Tools
+
+`superset_health`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `refresh_dataset`, `list_charts`, `get_chart`, `inspect_chart_logic`, `create_chart`, `update_chart`, and `get_openapi_schema`.
+
+## Development
+
+```bash
+npm run typecheck
+npm test
+```
+
+## License
+
+MIT
