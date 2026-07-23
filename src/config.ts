@@ -9,6 +9,7 @@ const bool = (fallback: boolean) =>
 const schema = z
   .object({
     SUPERSET_URL: z.string().url(),
+    SUPERSET_CONNECT_IP: z.string().ip().optional(),
     SUPERSET_ACCESS_TOKEN: z.string().optional(),
     SUPERSET_API_KEY: z.string().optional(),
     SUPERSET_COOKIE: z.string().optional(),
@@ -36,6 +37,7 @@ const schema = z
 
 export type Config = {
   baseUrl: string;
+  connectIp?: string;
   accessToken?: string;
   apiKey?: string;
   cookie?: string;
@@ -59,6 +61,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     baseUrl: parsed.SUPERSET_URL.replace(/\/+$/, ""),
+    connectIp: parsed.SUPERSET_CONNECT_IP,
     accessToken: parsed.SUPERSET_ACCESS_TOKEN,
     apiKey: parsed.SUPERSET_API_KEY,
     cookie: parsed.SUPERSET_COOKIE,

@@ -1,5 +1,6 @@
 import type { Config } from "./config.js";
 import { readFileSync } from "node:fs";
+import { isIP, type LookupFunction } from "node:net";
 import { Agent, fetch } from "undici";
 
 export class SupersetApiError extends Error {
@@ -17,9 +18,20 @@ export class SupersetClient {
   private readonly dispatcher?: Agent;
 
   constructor(private readonly config: Config) {
-    if (config.clientPfxPath || config.clientCertPath || config.caPath) {
+    if (config.clientPfxPath || config.clientCertPath || config.caPath || config.connectIp) {
+      const family = config.connectIp ? isIP(config.connectIp) : 0;
+      const lookup: LookupFunction | undefined = config.connectIp
+        ? (_hostname, options, callback) => {
+            if (options.all) {
+              callback(null, [{ address: config.connectIp!, family }]);
+            } else {
+              callback(null, config.connectIp!, family);
+            }
+          }
+        : undefined;
       this.dispatcher = new Agent({
         connect: {
+          ...(lookup ? { lookup } : {}),
           ...(config.clientPfxPath
             ? { pfx: readFileSync(config.clientPfxPath), passphrase: config.clientPfxPassphrase }
             : config.clientCertPath && config.clientKeyPath

@@ -55,6 +55,20 @@ The MCP host must pass secrets as environment variables. Do not commit `.env`.
 }
 ```
 
+### SSH tunnel
+
+To connect through a local TCP tunnel while preserving the Superset hostname
+for TLS SNI and the HTTP `Host` header, include the tunnel port in
+`SUPERSET_URL` and override only DNS resolution:
+
+```bash
+SUPERSET_URL=https://superset.example.com:18088
+SUPERSET_CONNECT_IP=127.0.0.1
+```
+
+This setting affects only this MCP process and does not require an
+`/etc/hosts` entry.
+
 ### Google SSO fallback
 
 If your administrator cannot issue an API key, sign in to Superset in your browser, copy the `Cookie` request header from a successful Superset API request in DevTools, and set it as `SUPERSET_COOKIE`. The server automatically requests a CSRF token for writes. Cookies expire and should only be stored in the MCP host's secret/environment configuration.
