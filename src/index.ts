@@ -11,7 +11,7 @@ const server = new McpServer(
   { name: "superset-mcp", version: "0.1.0" },
   {
     instructions:
-      "Inspect dashboards, datasets, charts, databases, and physical table metadata before changing them. Dataset SQL is commonly in the `sql` field; chart logic is commonly encoded as JSON in `params` and `query_context`. Use create_physical_dataset for an existing database table and create_virtual_dataset for a SQL query. Writes are disabled unless the operator explicitly enables SUPERSET_ENABLE_WRITES.",
+      "Inspect dashboards, datasets, charts, databases, and physical table metadata before changing them. Before updating a dashboard, call get_dashboard and get_dashboard_charts; preserve position_json and json_metadata unless intentionally changing layout or filters. Dataset SQL is commonly in `sql`; chart logic is commonly in `params` and `query_context`. Writes are disabled unless SUPERSET_ENABLE_WRITES is explicitly enabled.",
   },
 );
 
@@ -73,6 +73,50 @@ server.registerTool("get_dashboard_datasets", { description: "Get every dataset/
 
 server.registerTool("get_dashboard_charts", { description: "Get every chart in a dashboard, including decoded form_data query and visualization logic", inputSchema: { id_or_slug: z.union([z.number().int(), z.string()]) }, annotations: readOnlyAnnotations }, ({ id_or_slug }) =>
   call(() => client.request("GET", `/api/v1/dashboard/${encodeURIComponent(String(id_or_slug))}/charts`)),
+);
+
+server.registerTool(
+  "create_dashboard",
+  {
+    description: "Create a dashboard. Payload may include dashboard_title, slug, published, owners, roles, position_json, json_metadata, css, theme_id, and certification fields.",
+    inputSchema: { payload: jsonObject },
+    annotations: createAnnotations,
+  },
+  ({ payload }) => call(() => client.request("POST", "/api/v1/dashboard/", payload)),
+);
+
+server.registerTool(
+  "update_dashboard",
+  {
+    description: "Update a dashboard's title, publication state, owners, roles, layout, filters, CSS, slug, theme, or metadata. Inspect it first and preserve position_json/json_metadata unless intentionally replacing them.",
+    inputSchema: { id: z.number().int(), payload: jsonObject },
+    annotations: updateAnnotations,
+  },
+  ({ id, payload }) => call(() => client.request("PUT", `/api/v1/dashboard/${id}`, payload)),
+);
+
+server.registerTool(
+  "copy_dashboard",
+  {
+    description: "Copy an existing dashboard, optionally duplicating all charts. json_metadata is required by Superset 6.1; obtain it from get_dashboard.",
+    inputSchema: {
+      id_or_slug: z.union([z.number().int(), z.string()]),
+      json_metadata: z.string(),
+      dashboard_title: z.string().max(500).optional(),
+      duplicate_charts: z.boolean().default(false),
+      css: z.string().optional(),
+    },
+    annotations: createAnnotations,
+  },
+  ({ id_or_slug, json_metadata, dashboard_title, duplicate_charts, css }) =>
+    call(() =>
+      client.request("POST", `/api/v1/dashboard/${encodeURIComponent(String(id_or_slug))}/copy/`, {
+        json_metadata,
+        duplicate_slices: duplicate_charts,
+        ...(dashboard_title !== undefined ? { dashboard_title } : {}),
+        ...(css !== undefined ? { css } : {}),
+      }),
+    ),
 );
 
 server.registerTool("list_databases", { description: "List or search Superset database connections before browsing or creating datasets", inputSchema: listInput, annotations: readOnlyAnnotations }, ({ page, page_size, search }) =>

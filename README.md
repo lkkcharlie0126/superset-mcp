@@ -9,6 +9,7 @@ A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1
 - Create physical or SQL-backed virtual datasets; update and refresh datasets
 - List and inspect charts
 - List dashboards and inspect all datasets and charts used by a dashboard
+- Create, update, and copy dashboards, including layout, filters, ownership, roles, and publication state
 - Decode chart `params` and `query_context` to expose chart/query logic
 - Create and update charts
 - Read the deployment's live OpenAPI schema
@@ -99,7 +100,7 @@ Certificate paths must be absolute. Never commit certificate files or passphrase
 
 ## Tools
 
-Dashboard tools: `list_dashboards`, `get_dashboard`, `get_dashboard_datasets`, and `get_dashboard_charts`.
+Dashboard tools: `list_dashboards`, `get_dashboard`, `get_dashboard_datasets`, `get_dashboard_charts`, `create_dashboard`, `update_dashboard`, and `copy_dashboard`.
 
 Dataset discovery and management: `list_databases`, `list_database_tables`, `get_database_table_metadata`, `list_datasets`, `get_dataset`, `create_physical_dataset`, `create_virtual_dataset`, `create_dataset`, `update_dataset`, and `refresh_dataset`.
 
