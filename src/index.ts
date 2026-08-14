@@ -24,9 +24,11 @@ const listInput = {
 const readOnlyAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const createAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 const updateAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
+const assetTypeSchema = z.enum(["chart", "dashboard", "dataset"]);
+const assetTypeIds = { chart: 2, dashboard: 3, dataset: 4 } as const;
 
 function result(value: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) ?? "null" }] };
 }
 
 function apiQuery(page: number, pageSize: number, search?: string) {
@@ -274,6 +276,148 @@ server.registerTool("update_chart", { description: "Update chart configuration s
 
 server.registerTool("get_openapi_schema", { description: "Read this company's live Superset OpenAPI schema to discover exact payload fields supported by its deployment", annotations: readOnlyAnnotations }, () =>
   call(() => client.request("GET", "/api/v1/_openapi")),
+);
+
+server.registerTool(
+  "list_tags",
+  {
+    description: "List or search tags. By default returns only custom user-managed tags; set include_implicit to include generated owner, type, and favorite tags.",
+    inputSchema: {
+      page: z.number().int().min(0).default(0),
+      page_size: z.number().int().min(1).max(100).default(25),
+      search: z.string().optional(),
+      include_implicit: z.boolean().default(false),
+    },
+    annotations: readOnlyAnnotations,
+  },
+  ({ page, page_size, search, include_implicit }) =>
+    call(() => {
+      const filters: Array<{ col: string; opr: string; value: string | number }> = [];
+      if (search) filters.push({ col: "name", opr: "ct", value: search });
+      if (!include_implicit) filters.push({ col: "type", opr: "eq", value: 1 });
+      return client.request("GET", "/api/v1/tag/", undefined, {
+        q: JSON.stringify({ page, page_size, filters }),
+      });
+    }),
+);
+
+server.registerTool(
+  "get_tag",
+  {
+    description: "Get a tag's details by numeric ID",
+    inputSchema: { tag_id: z.number().int().positive() },
+    annotations: readOnlyAnnotations,
+  },
+  ({ tag_id }) => call(() => client.request("GET", `/api/v1/tag/${tag_id}`)),
+);
+
+server.registerTool(
+  "find_assets_by_tag",
+  {
+    description: "Find charts, dashboards, or datasets associated with a tag ID or exact tag name",
+    inputSchema: {
+      tag_id: z.number().int().positive().optional(),
+      tag_name: z.string().min(1).optional(),
+      asset_types: z.array(assetTypeSchema).optional(),
+    },
+    annotations: readOnlyAnnotations,
+  },
+  ({ tag_id, tag_name, asset_types }) =>
+    call(() => {
+      if (tag_id === undefined && tag_name === undefined) {
+        throw new Error("Provide tag_id or tag_name");
+      }
+      return client.request("GET", "/api/v1/tag/get_objects/", undefined, {
+        ...(tag_id !== undefined ? { tagIds: String(tag_id) } : { tags: tag_name! }),
+        ...(asset_types?.length ? { types: asset_types.join(",") } : {}),
+      });
+    }),
+);
+
+server.registerTool(
+  "create_tag",
+  {
+    description: "Create a custom tag, optionally binding it to charts, dashboards, or datasets in the same operation",
+    inputSchema: {
+      name: z.string().min(1).max(250),
+      description: z.string().optional(),
+      assets: z.array(z.object({ type: assetTypeSchema, id: z.number().int().positive() })).optional(),
+    },
+    annotations: createAnnotations,
+  },
+  ({ name, description, assets }) =>
+    call(() =>
+      client.request("POST", "/api/v1/tag/", {
+        name,
+        ...(description !== undefined ? { description } : {}),
+        ...(assets?.length ? { objects_to_tag: assets.map((asset) => [asset.type, asset.id]) } : {}),
+      }),
+    ),
+);
+
+server.registerTool(
+  "update_tag",
+  {
+    description: "Rename a custom tag or update its description. Existing asset bindings are preserved unless objects_to_tag is supplied through the generic API.",
+    inputSchema: {
+      tag_id: z.number().int().positive(),
+      name: z.string().min(1).max(250).optional(),
+      description: z.string().nullable().optional(),
+    },
+    annotations: updateAnnotations,
+  },
+  ({ tag_id, name, description }) => {
+    if (name === undefined && description === undefined) {
+      return call(async () => {
+        throw new Error("Provide name or description to update");
+      });
+    }
+    return call(() =>
+      client.request("PUT", `/api/v1/tag/${tag_id}`, {
+        ...(name !== undefined ? { name } : {}),
+        ...(description !== undefined ? { description } : {}),
+      }),
+    );
+  },
+);
+
+server.registerTool(
+  "add_tags_to_asset",
+  {
+    description: "Add one or more custom tags to a chart, dashboard, or dataset. Missing tag names are created by Superset.",
+    inputSchema: {
+      asset_type: assetTypeSchema,
+      asset_id: z.number().int().positive(),
+      tag_names: z.array(z.string().min(1).max(250)).min(1),
+    },
+    annotations: createAnnotations,
+  },
+  ({ asset_type, asset_id, tag_names }) =>
+    call(() =>
+      client.request("POST", `/api/v1/tag/${assetTypeIds[asset_type]}/${asset_id}/`, {
+        properties: { tags: tag_names },
+      }),
+    ),
+);
+
+server.registerTool(
+  "remove_tag_from_asset",
+  {
+    description: "Remove one custom tag binding from a chart, dashboard, or dataset without deleting the tag itself",
+    inputSchema: {
+      asset_type: assetTypeSchema,
+      asset_id: z.number().int().positive(),
+      tag_name: z.string().min(1).max(250),
+    },
+    annotations: updateAnnotations,
+  },
+  ({ asset_type, asset_id, tag_name }) =>
+    call(() =>
+      client.request(
+        "DELETE",
+        `/api/v1/tag/${assetTypeIds[asset_type]}/${asset_id}/${encodeURIComponent(tag_name)}/`,
+      ),
+    ),
 );
 
 const transport = new StdioServerTransport();

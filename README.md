@@ -15,6 +15,7 @@ A local, stdio MCP server that lets an AI inspect and manage Apache Superset 6.1
 - Read the deployment's live OpenAPI schema
 - Read-only by default; writes require an explicit environment flag
 - MCP read/write annotations let compatible hosts prompt before write operations
+- Create, search, rename, bind, and unbind custom tags for charts, dashboards, and datasets
 
 ## Requirements
 
@@ -105,6 +106,8 @@ Dashboard tools: `list_dashboards`, `get_dashboard`, `get_dashboard_datasets`, `
 Dataset discovery and management: `list_databases`, `list_database_tables`, `get_database_table_metadata`, `list_datasets`, `get_dataset`, `create_physical_dataset`, `create_virtual_dataset`, `create_dataset`, `update_dataset`, and `refresh_dataset`.
 
 Chart and system tools: `list_charts`, `get_chart`, `inspect_chart_logic`, `create_chart`, `update_chart`, `superset_health`, and `get_openapi_schema`.
+
+Tag tools: `list_tags`, `get_tag`, `find_assets_by_tag`, `create_tag`, `update_tag`, `add_tags_to_asset`, and `remove_tag_from_asset`.
 
 ## Development
 
